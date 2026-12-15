@@ -163,14 +163,18 @@ class Diffusion:
         for i in reversed(range(self.steps)):
             t = torch.full((n,), i, device=device, dtype=torch.long)
             eps = model(x, t)
-            a, abar, beta = self.alphas[i], self.abar[i], self.betas[i]
-            mean = (x - beta / (1 - abar).sqrt() * eps) / a.sqrt()
+            abar = self.abar[i]
+            abar_prev = self.abar[i - 1] if i > 0 else torch.tensor(1.0, device=x.device)
+            # The clean picture the model believes in, kept inside the range real pictures have ("clipped DDPM").
+            x0 = ((x - (1 - abar).sqrt() * eps) / abar.sqrt()).clamp(-1, 1)
+            # The mean of the step back, written with that clean picture (Ho et al. 2020, equation 7).
+            beta = self.betas[i]
+            mean = (abar_prev.sqrt() * beta / (1 - abar)) * x0 + (self.alphas[i].sqrt() * (1 - abar_prev) / (1 - abar)) * x
             if i > 0:
-                var = beta * (1 - self.abar[i - 1]) / (1 - abar)  # the posterior variance
+                var = beta * (1 - abar_prev) / (1 - abar)  # the posterior variance
                 x = mean + var.sqrt() * torch.randn(x.shape, generator=generator, device=device)
             else:
                 x = mean
-            x = x.clamp(-1.5, 1.5)
             if keep_every and (i % keep_every == 0 or i == self.steps - 1):
                 frames.append(x.clamp(-1, 1).cpu())
         return x.clamp(-1, 1), frames

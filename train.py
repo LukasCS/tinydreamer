@@ -19,8 +19,8 @@ import time
 import numpy as np
 import torch
 
-from tinydreamer.model import Config, Diffusion, UNet, from_images, to_images
-from tinydreamer.sprites import atlas, dataset
+from tinydreamer.model import Config, Diffusion, UNet, from_images
+from tinydreamer.sprites import dataset
 
 
 def parse():
@@ -102,16 +102,9 @@ def main():
     torch.save({"config": cfg.__dict__, "model": model.state_dict(), "ema": ema.state_dict(), "steps": args.steps}, out / "model.pt")
 
     # 64 new monsters, and one drawing recorded every few steps.
-    g = torch.Generator(device=device).manual_seed(7)
-    t1 = time.time()
-    x, frames = diffusion.sample(ema, 64, generator=g, keep_every=max(1, cfg.steps // 40), device=device)
-    sample_seconds = time.time() - t1
-    from PIL import Image
+    from sample import draw_outputs
 
-    images = to_images(x)
-    Image.fromarray(atlas(images)).save(out / "samples.png")
-    np.save(out / "samples.npy", images)
-    np.savez_compressed(out / "denoise.npz", frames=np.stack([to_images(f) for f in frames]))
+    sample_seconds = draw_outputs(ema, diffusion, out, device)
     info = {
         "mode": "tiny" if args.tiny else "full",
         "device": str(device),
