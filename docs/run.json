@@ -1,0 +1,58 @@
+{
+  "mode": "tiny",
+  "device": "cpu",
+  "cpu_threads": 4,
+  "machine": "x86_64",
+  "torch": "2.15.0+cu132",
+  "python": "3.13.18",
+  "parameters": 628299,
+  "sprites": 2000,
+  "steps": 2500,
+  "batch": 64,
+  "final_loss_running": 0.03618,
+  "train_seconds": 1310.2,
+  "sample_seconds_for_64": 45.3,
+  "diffusion_steps": 400,
+  "measure": {
+    "run": "runs/tiny",
+    "count": 64,
+    "seed": 11,
+    "sample_seconds": 41.0,
+    "device": "cpu",
+    "rows": {
+      "TinyDreamer, new": {
+        "pictures": 64,
+        "symmetry": 0.822,
+        "clean_background": 0.941,
+        "median_colours": 35.0,
+        "nearest_training_distance_median": 31.2,
+        "near_copies": 0
+      },
+      "unseen monsters (made by code)": {
+        "pictures": 64,
+        "symmetry": 1.0,
+        "clean_background": 0.969,
+        "median_colours": 6.0,
+        "nearest_training_distance_median": 17.2,
+        "near_copies": 0
+      },
+      "training monsters": {
+        "pictures": 64,
+        "symmetry": 1.0,
+        "clean_background": 0.973,
+        "median_colours": 6.0,
+        "nearest_training_distance_median": 0.0,
+        "near_copies": 64
+      },
+      "uniform noise": {
+        "pictures": 64,
+        "symmetry": 0.006,
+        "clean_background": 0.007,
+        "median_colours": 441.5,
+        "nearest_training_distance_median": 90.3,
+        "near_copies": 0
+      }
+    }
+  },
+  "denoise_moments": 41
+}
