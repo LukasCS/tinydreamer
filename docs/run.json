@@ -1,31 +1,31 @@
 {
-  "mode": "tiny",
-  "device": "cpu",
-  "cpu_threads": 4,
-  "machine": "x86_64",
-  "torch": "2.15.0+cu132",
-  "python": "3.13.18",
-  "parameters": 628299,
-  "sprites": 2000,
-  "steps": 2500,
-  "batch": 64,
-  "final_loss_running": 0.03618,
-  "train_seconds": 1310.2,
-  "sample_seconds_for_64": 45.3,
-  "diffusion_steps": 400,
+  "mode": "full",
+  "device": "cuda",
+  "cpu_threads": 24,
+  "machine": "Intel64 Family 6 Model 198 Stepping 2, GenuineIntel",
+  "torch": "2.14.1+cu130",
+  "python": "3.13.15",
+  "parameters": 6472195,
+  "sprites": 50000,
+  "steps": 60000,
+  "batch": 256,
+  "final_loss_running": 0.00669,
+  "train_seconds": 5605.1,
+  "sample_seconds_for_64": 16.9,
+  "diffusion_steps": 1000,
   "measure": {
-    "run": "runs/tiny",
+    "run": "runs\\full",
     "count": 64,
     "seed": 11,
-    "sample_seconds": 41.0,
-    "device": "cpu",
+    "sample_seconds": 26.3,
+    "device": "cuda",
     "rows": {
       "TinyDreamer, new": {
         "pictures": 64,
-        "symmetry": 0.822,
-        "clean_background": 0.941,
-        "median_colours": 35.0,
-        "nearest_training_distance_median": 31.2,
+        "symmetry": 1.0,
+        "clean_background": 0.974,
+        "median_colours": 7.0,
+        "nearest_training_distance_median": 14.2,
         "near_copies": 0
       },
       "unseen monsters (made by code)": {
@@ -33,13 +33,13 @@
         "symmetry": 1.0,
         "clean_background": 0.969,
         "median_colours": 6.0,
-        "nearest_training_distance_median": 17.2,
+        "nearest_training_distance_median": 13.9,
         "near_copies": 0
       },
       "training monsters": {
         "pictures": 64,
         "symmetry": 1.0,
-        "clean_background": 0.973,
+        "clean_background": 0.969,
         "median_colours": 6.0,
         "nearest_training_distance_median": 0.0,
         "near_copies": 64
@@ -49,7 +49,7 @@
         "symmetry": 0.006,
         "clean_background": 0.007,
         "median_colours": 441.5,
-        "nearest_training_distance_median": 90.3,
+        "nearest_training_distance_median": 89.7,
         "near_copies": 0
       }
     }

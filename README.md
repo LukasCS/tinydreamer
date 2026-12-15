@@ -2,6 +2,8 @@
 
 A diffusion model written from scratch in PyTorch that learns to draw 32x32 pixel monsters. It starts from pure noise and removes it step by step until a monster is left.
 
+**See it:** https://lukascs.github.io/tinydreamer/ (the recorded drawing of the GPU run, its 64 new monsters, the measures and the loss curve)
+
 The training pictures are not taken from anywhere. `tinydreamer/sprites.py` draws them with code: four body families (blob, beetle, bat, ghost), eyes, teeth, horns, wings and legs, a few colours and a dark outline, always mirror-symmetric. So the data is original, free of any licence question, and the model can be checked against rules that the code knows to be true.
 
 ## Why it proves the skill
@@ -19,28 +21,55 @@ python tools/see_it_run.py
 
 `see_it_run.py` runs the tests, makes 2,000 monsters and checks that each is symmetric, trains for 80 steps, draws 64 monsters and checks the recording of the drawing, then checks the measured run and the files the web page loads. It prints `ok` or `FAIL` for each check and exits with 0 only when all pass.
 
-The full measured run:
+The measured runs:
 
 ```
+python train.py --compile                 # NVIDIA GPU: 6,472,195 parameters, 50,000 sprites, 60,000 steps, batch 256, bf16
+python tools/prove.py runs/full           # draws 64 new monsters and measures them
+python tools/export_page.py runs/full     # copies the run into docs/ and draws shots/
+
 python train.py --tiny                    # CPU: 628,299 parameters, 2,000 sprites, 2,500 steps
-python tools/prove.py runs/tiny           # draws 64 new monsters and measures them
-python tools/export_page.py runs/tiny     # copies the run into docs/ and draws shots/
+python tools/prove.py runs/tiny
 ```
 
-On an NVIDIA GPU: `python train.py --compile` (6,472,195 parameters, 50,000 sprites, 60,000 steps, batch 256, bf16).
+`train.py` saves a checkpoint every 5,000 steps (`--save-every`, in `runs/<name>/checkpoint.pt`); started again with the same steps and batch, it carries on from the last one.
 
-## Measured numbers
+## Measured numbers: the GPU run
 
-All from one run on a CPU (4 threads, x86_64, Python 3.13.18, torch 2.15.0), no GPU.
+One run on an NVIDIA GeForce RTX 5090 Laptop GPU (24 CPU threads, Windows, Python 3.13.15, torch 2.14.1+cu130), from `runs/full/run.json`, `runs/full/loss.csv` and `runs/full/measure.json`.
 
-`python train.py --tiny`
+`python train.py --compile`
 
 | | |
 |---|---|
-| Parameters | 628,299 |
-| Training | 2,500 steps, batch 64, 1,310 s |
-| Loss (running average) | 0.161 at step 250, 0.0362 at step 2,500 |
-| Drawing 64 monsters | 45.3 s (400 denoising steps) |
+| Parameters | 6,472,195 |
+| Training | 60,000 steps, batch 256, 50,000 sprites, 5,605 s (93 minutes) |
+| Loss (`loss.csv`) | 0.1338 at step 250, 0.0065 at step 60,000 |
+| Drawing 64 monsters | 16.9 s at the end of training, 26.3 s in `prove.py` (1,000 denoising steps) |
+
+The first attempt of this run was stopped by the operating system at step 42,750 because the laptop ran low on memory. The numbers above are from the second attempt, which ran all 60,000 steps.
+
+`python tools/prove.py runs/full` (64 pictures per row, seed 11, on cuda)
+
+| Pictures (64 each) | Symmetry | Clean background | Median colours | Median distance to nearest training monster | Near copies |
+|---|---|---|---|---|---|
+| TinyDreamer, new | 1.000 | 0.974 | 7 | 14.2 | 0 |
+| Unseen monsters made by code | 1.000 | 0.969 | 6 | 13.9 | 0 |
+| Training monsters | 1.000 | 0.969 | 6 | 0.0 | 64 |
+| Uniform noise | 0.006 | 0.007 | 441.5 | 89.7 | 0 |
+
+How to read it:
+
+- Symmetry is the share of pixels that match their mirror pixel (within 24 of 255 per channel). The 64 new monsters are as symmetric as the code-made ones: 1.000, against 0.006 for noise.
+- Clean background is the share of the 2-pixel frame that is the background colour: 0.974 for the new monsters, 0.969 for code-made ones.
+- Median colours counts distinct colours after rounding each channel to steps of 32. The new monsters use 7, the code 6, noise 441.5. The tiny CPU model used 35 because its colour edges were soft; the full model, with 7, is close to the code's 6.
+- Near copies are pictures closer than 3 (root mean square, 0 to 255) to any of the 50,000 training monsters. None of the 64 new monsters is a copy, and their median distance to the nearest training monster (14.2) is about that of unseen code-made monsters (13.9): the model draws new monsters, not remembered ones.
+
+## Measured numbers: the CPU run
+
+One run on a CPU (4 threads, x86_64, Python 3.13.18, torch 2.15.0), no GPU.
+
+`python train.py --tiny`: 628,299 parameters, 2,500 steps of batch 64 in 1,310 s, running loss 0.161 at step 250 and 0.0362 at step 2,500, 64 monsters drawn in 45.3 s (400 denoising steps).
 
 `python tools/prove.py runs/tiny --count 64` (seed 11)
 
@@ -51,26 +80,22 @@ All from one run on a CPU (4 threads, x86_64, Python 3.13.18, torch 2.15.0), no 
 | Training monsters | 1.000 | 0.973 | 6 | 0.0 | 64 |
 | Uniform noise | 0.006 | 0.007 | 441.5 | 90.3 | 0 |
 
-How to read it:
+The small model learned symmetry (0.822) but not hard colour edges (35 colours); the GPU run above closes both gaps.
 
-- Symmetry is the share of pixels that match their mirror pixel (within 24 of 255 per channel). The model learned symmetry from the data: 0.822 against 0.006 for noise.
-- Clean background is the share of the 2-pixel frame that is the background colour. 0.941 is close to the code-made monsters' 0.969.
-- Median colours counts distinct colours after rounding each channel to steps of 32. The new monsters use more colours (35) than the code (6) because their colour edges are soft. This is where the tiny CPU model is weakest; the full GPU run is meant to bring it down.
-- Near copies are pictures closer than 3 (root mean square, 0 to 255) to any training monster. None of the 64 new monsters is a copy, and their median distance (31.2) is larger than that of unseen code-made monsters (17.2), so the model draws new monsters rather than remembered ones.
+## Checks
 
-`python tools/see_it_run.py`: 15 of 15 checks passed. `python -m pytest -q`: 10 passed.
+`python tools/see_it_run.py`: 15 of 15 checks passed on the laptop (CPU only, with the GPU run's files in `runs/full`). `python -m pytest -q`: 11 passed, among them a check that the blockwise nearest-picture distance (on the GPU or in NumPy) equals the plain formula. The first version of that measure tried to hold 64 x 50,000 x 3,072 differences at once (36.6 GiB) and failed on the full run; it now works through the training set in blocks.
 
 ## What you can look at
 
-- `docs/index.html`: a static page that plays the recorded drawing of 8 monsters from noise, shows the 64 new monsters next to training monsters, the measures table and the loss curve. It loads only files in `docs/`, so it works on GitHub Pages.
-- `shots/`: three 1280x800 pictures drawn from the run's real outputs (new monsters, the denoising recording, the loss curve with the measures).
+- `docs/index.html` ([live](https://lukascs.github.io/tinydreamer/)): a static page that plays the recorded drawing of 8 monsters from noise, shows the 64 new monsters next to training monsters, the measures table and the loss curve of the GPU run. It loads only files in `docs/`, so it works on GitHub Pages.
+- `shots/`: three 1280x800 pictures drawn from the GPU run's real outputs (new monsters, the denoising recording, the loss curve with the measures).
 
 ## Tested versions
 
-Python 3.13.18, torch 2.15.0 (CPU), numpy 2.5.5, Pillow 13.0.0, matplotlib 3.11.2, pytest 9.2.0, on Linux x86_64.
+GPU run: Python 3.13.15, torch 2.14.1+cu130, numpy 2.5.5, Pillow 13.0.0, matplotlib 3.11.2, pytest 9.2.0, on Windows 11 with an RTX 5090 Laptop GPU. CPU run: Python 3.13.18, torch 2.15.0 (CPU), on Linux x86_64. GitHub Actions runs `see_it_run.py` on Ubuntu 24.04 with the CPU build of torch.
 
 ## Not run yet
 
-- The full model on a GPU (`python train.py --compile`): not run yet, because the machine this was built on has no GPU. bf16 and `torch.compile` are written but have not been run.
-- Timing on the RTX 5090: not run yet.
-- The web page has not been opened in a browser yet; its files and sizes are checked by `see_it_run.py`, but no screenshot of the page exists.
+- `torch.compile` timing against the same run without it: not measured.
+- The model weights are not published (`runs/` is not in the repository).

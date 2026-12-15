@@ -34,6 +34,7 @@ def parse():
     p.add_argument("--name", help="folder name under runs/")
     p.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     p.add_argument("--compile", action="store_true", help="torch.compile the model (GPU)")
+    p.add_argument("--save-every", type=int, default=5000, help="save a resumable checkpoint every N steps (0: never)")
     args = p.parse_args()
     tiny = args.tiny
     args.steps = args.steps or (2500 if tiny else 60000)
@@ -71,13 +72,22 @@ def main():
     use_bf16 = device.type == "cuda"
     ema_decay = 0.995 if args.tiny else 0.9995
 
-    log = open(out / "loss.csv", "w", newline="")
-    writer = csv.writer(log)
-    writer.writerow(["step", "loss", "seconds"])
-    start = time.time()
-    running = None
     gen = torch.Generator(device="cpu").manual_seed(args.seed)
-    for step in range(1, args.steps + 1):
+    running, first, done_seconds = None, 1, 0.0
+    ckpt_path = out / "checkpoint.pt"
+    if ckpt_path.exists():  # a run that was stopped carries on from its last save point
+        ck = torch.load(ckpt_path, map_location=device, weights_only=False)
+        if ck["steps"] == args.steps and ck["batch"] == args.batch:
+            model.load_state_dict(ck["model"]); ema.load_state_dict(ck["ema"])
+            opt.load_state_dict(ck["opt"]); sched.load_state_dict(ck["sched"]); gen.set_state(ck["gen"].cpu())
+            running, first, done_seconds = ck["running"], ck["step"] + 1, ck["seconds"]
+            print(f"resumed from step {ck['step']} ({done_seconds:.0f} s already trained)", flush=True)
+    log = open(out / "loss.csv", "a" if first > 1 else "w", newline="")
+    writer = csv.writer(log)
+    if first == 1:
+        writer.writerow(["step", "loss", "seconds"])
+    start = time.time() - done_seconds
+    for step in range(first, args.steps + 1):
         idx = torch.randint(0, len(data), (args.batch,), generator=gen).to(device)
         with torch.autocast(device.type, dtype=torch.bfloat16, enabled=use_bf16):
             loss = diffusion.loss(step_fn, data[idx])
@@ -96,6 +106,11 @@ def main():
             log.flush()
         if step % 250 == 0 or step == args.steps:
             print(f"step {step}/{args.steps}  loss {running:.4f}  {time.time() - start:.0f} s", flush=True)
+        if args.save_every and step % args.save_every == 0 and step < args.steps:
+            torch.save({"model": model.state_dict(), "ema": ema.state_dict(), "opt": opt.state_dict(),
+                        "sched": sched.state_dict(), "gen": gen.get_state(), "running": running, "step": step,
+                        "seconds": time.time() - start, "steps": args.steps, "batch": args.batch}, ckpt_path.with_suffix(".tmp"))
+            ckpt_path.with_suffix(".tmp").replace(ckpt_path)
     train_seconds = time.time() - start
     log.close()
 

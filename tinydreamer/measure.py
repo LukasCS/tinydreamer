@@ -34,12 +34,28 @@ def colours(images: np.ndarray) -> float:
 
 
 def nearest_distance(images: np.ndarray, reference: np.ndarray) -> np.ndarray:
-    """For every picture, the mean absolute difference per channel (0 to 255) to the closest reference picture."""
+    """For every picture, the mean absolute difference per channel (0 to 255) to the closest reference picture.
+    Works through the reference in blocks (64 x 50,000 x 3,072 at once would need 36.6 GiB), on the GPU when there is one."""
+    try:
+        import torch
+        dev = "cuda" if torch.cuda.is_available() else "cpu"
+    except ImportError:
+        torch = None
     a = images.reshape(len(images), -1).astype(np.float32)
     b = reference.reshape(len(reference), -1).astype(np.float32)
-    out = np.empty(len(a), dtype=np.float32)
-    for i in range(0, len(a), 64):
-        out[i : i + 64] = np.abs(a[i : i + 64, None, :] - b[None]).mean(axis=2).min(axis=1)
+    dims = a.shape[1]
+    if torch is not None:
+        ta = torch.from_numpy(a).to(dev)
+        best = torch.full((len(a),), float("inf"), device=dev)
+        for j in range(0, len(b), 2048):
+            tb = torch.from_numpy(b[j : j + 2048]).to(dev)
+            best = torch.minimum(best, torch.cdist(ta, tb, p=1).min(dim=1).values / dims)
+        return best.cpu().numpy().astype(np.float32)
+    out = np.full(len(a), np.inf, dtype=np.float32)
+    for i in range(0, len(a), 16):
+        for j in range(0, len(b), 1024):
+            d = np.abs(a[i : i + 16, None, :] - b[None, j : j + 1024]).mean(axis=2).min(axis=1)
+            out[i : i + 16] = np.minimum(out[i : i + 16], d)
     return out
 
 

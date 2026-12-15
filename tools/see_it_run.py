@@ -54,7 +54,9 @@ def main():
     first, last = frames[0].astype(float), frames[-1].astype(float)
     check("the recording starts noisier than it ends", np.abs(np.diff(first, axis=2)).mean() > np.abs(np.diff(last, axis=2)).mean())
 
-    run = ROOT / "runs" / "tiny"
+    run = ROOT / "runs" / "full"
+    if not (run / "measure.json").exists():
+        run = ROOT / "runs" / "tiny"
     if (run / "measure.json").exists():
         rows = json.loads((run / "measure.json").read_text())["rows"]
         new, noise = rows["TinyDreamer, new"], rows["uniform noise"]

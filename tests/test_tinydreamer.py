@@ -42,6 +42,26 @@ def test_nearest_distance_finds_exact_copies():
     assert nearest_distance(dataset(5, 1_000_000), pictures).min() > 3
 
 
+def _naive_nearest(images, reference):
+    a = images.reshape(len(images), -1).astype(np.float64)
+    b = reference.reshape(len(reference), -1).astype(np.float64)
+    return np.abs(a[:, None, :] - b[None]).mean(axis=2).min(axis=1)
+
+
+def test_nearest_distance_in_blocks_equals_the_naive_formula(monkeypatch):
+    # 2,100 references cross the 2,048 block of the torch path and the 1,024 block of the NumPy path.
+    rng = np.random.default_rng(3)
+    images = rng.integers(0, 256, size=(37, 4, 4, 3), dtype=np.uint8)
+    reference = rng.integers(0, 256, size=(2100, 4, 4, 3), dtype=np.uint8)
+    reference[1500] = images[7]
+    want = _naive_nearest(images, reference)
+    got = nearest_distance(images, reference)
+    assert got.shape == (37,) and got[7] == 0
+    np.testing.assert_allclose(got, want, rtol=1e-5, atol=1e-3)
+    monkeypatch.setitem(__import__("sys").modules, "torch", None)  # the NumPy path, used when torch is missing
+    np.testing.assert_allclose(nearest_distance(images, reference), want, rtol=1e-5, atol=1e-3)
+
+
 def test_image_round_trip():
     pictures = dataset(4)
     assert np.array_equal(to_images(from_images(pictures)), pictures)
