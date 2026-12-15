@@ -115,6 +115,7 @@ def main():
     log.close()
 
     torch.save({"config": cfg.__dict__, "model": model.state_dict(), "ema": ema.state_dict(), "steps": args.steps}, out / "model.pt")
+    ckpt_path.unlink(missing_ok=True)  # the run is finished: a later run with the same name starts fresh
 
     # 64 new monsters, and one drawing recorded every few steps.
     from sample import draw_outputs
