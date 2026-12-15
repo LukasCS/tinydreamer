@@ -84,7 +84,7 @@ The small model learned symmetry (0.822) but not hard colour edges (35 colours);
 
 ## Checks
 
-`python tools/see_it_run.py`: 15 of 15 checks passed on the laptop (CPU only, with the GPU run's files in `runs/full`). `python -m pytest -q`: 11 passed, among them a check that the blockwise nearest-picture distance (on the GPU or in NumPy) equals the plain formula. The first version of that measure tried to hold 64 x 50,000 x 3,072 differences at once (36.6 GiB) and failed on the full run; it now works through the training set in blocks.
+`python tools/see_it_run.py`: 15 of 15 checks passed on the laptop (with the GPU run's files in `runs/full`). `python -m pytest -q`: 11 passed, among them a check that the blockwise nearest-picture distance (on the GPU or in NumPy) equals the plain formula. The first version of that measure tried to hold 64 x 50,000 x 3,072 differences at once (36.6 GiB) and failed on the full run; it now works through the training set in blocks.
 
 ## What you can look at
 
