@@ -99,3 +99,11 @@ GPU run: Python 3.13.15, torch 2.14.1+cu130, numpy 2.5.5, Pillow 13.0.0, matplot
 
 - `torch.compile` timing against the same run without it: not measured.
 - The model weights are not published (`runs/` is not in the repository).
+
+## Screenshots
+
+![Samples](shots/1-samples.png)
+
+![Denoise](shots/2-denoise.png)
+
+![Loss and measures](shots/3-loss-and-measures.png)
